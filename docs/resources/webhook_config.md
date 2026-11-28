@@ -103,8 +103,8 @@ kept in `secret`.
 - `headers` (Map of String) — Extra request headers. The API refuses headers it would never send (`Host`, hop-by-hop headers, …) with a 400 naming them. API field: `headers`.
 - `message_format` (String) — `json` (default), `markdown`, `html`, `plain` or `text`. Removing it goes back to `json`. API field: `messageFormat`.
 - `timeout` (Number) — Request timeout, 1–300 seconds. API default: 30. API field: `timeout`.
-- `retry_count` (Number) — Retries after a failed delivery, 0–10. API default: 3. API field: `retryCount`.
-- `retry_delay` (Number) — Seconds between retries, 0–3600. API default: 5. API field: `retryDelay`.
+- `retry_count` (Number) — Retries after a failed delivery, 0–3 (0 = never retry). API default: 3. API field: `retryCount`.
+- `retry_delay` (Number) — Least wait in seconds before the first retry, 0–300. Retries follow the alert schedule of 30 s, 2 min and 5 min; the first waits max(30 s, `retry_delay`). API default: 5. API field: `retryDelay`.
 - `enabled_alert_types` (Set of String) — Alert types sent, e.g. `down`, `recovery`, `ssl`. Empty = every type. API field: `enabledAlertTypes`.
 - `enabled_monitor_types` (Set of String) — Monitor types whose alerts are sent, e.g. `http`. Empty = every type. API field: `enabledMonitorTypes`.
 - `quiet_hours_enabled` (Boolean) — Hold alerts during quiet hours. API default: false. API field: `quietHoursEnabled`.

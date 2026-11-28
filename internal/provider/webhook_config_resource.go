@@ -151,14 +151,14 @@ func (r *webhookConfigResource) Schema(_ context.Context, _ resource.SchemaReque
 				Validators: []validator.Int64{int64validator.Between(1, 300)},
 			},
 			"retry_count": schema.Int64Attribute{
-				MarkdownDescription: "Retries after a failed delivery (0-10). Default 3.",
+				MarkdownDescription: "Retries after a failed delivery (0-3, 0 = never retry). Default 3.",
 				Optional:            true, Computed: true, PlanModifiers: keepInt,
-				Validators: []validator.Int64{int64validator.Between(0, 10)},
+				Validators: []validator.Int64{int64validator.Between(0, 3)},
 			},
 			"retry_delay": schema.Int64Attribute{
-				MarkdownDescription: "Seconds between retries (0-3600). Default 5.",
+				MarkdownDescription: "Least wait in seconds before the first retry (0-300). Retries follow the alert schedule of 30 s, 2 min and 5 min; the first waits max(30 s, retry_delay). Default 5.",
 				Optional:            true, Computed: true, PlanModifiers: keepInt,
-				Validators: []validator.Int64{int64validator.Between(0, 3600)},
+				Validators: []validator.Int64{int64validator.Between(0, 300)},
 			},
 			"enabled_alert_types": schema.SetAttribute{
 				MarkdownDescription: "Alert types sent (e.g. `down`, `recovery`, `ssl`). Empty = every alert type.",

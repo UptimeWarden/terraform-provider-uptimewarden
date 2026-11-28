@@ -246,7 +246,9 @@ func (sameInstantKeepsState) Description(context.Context) string {
 	return "Keeps the state's value when the configuration names the same instant."
 }
 
-func (m sameInstantKeepsState) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+func (m sameInstantKeepsState) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
 
 func (sameInstantKeepsState) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || req.StateValue.IsNull() || req.StateValue.IsUnknown() {

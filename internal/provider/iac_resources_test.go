@@ -42,7 +42,7 @@ resource "uptimewarden_webhook_config" "test" {
   name                = "Ops hook"
   url                 = "https://hooks.acme.com/uw"
   secret_key          = "mine"
-  retry_count         = 4
+  retry_count         = 2
   is_active           = false
   enabled_alert_types = ["down"]
   notification_templates = {
@@ -99,7 +99,7 @@ resource "uptimewarden_webhook_config" "test" {
 					resource.TestCheckResourceAttr(hookRes, "notification_templates.recovery.format", "json"),
 					func(s *terraform.State) error {
 						last := api.ic.hookPatch[len(api.ic.hookPatch)-1]
-						for k, want := range map[string]any{"authToken": "", "description": "", "authMethod": "", "secretKey": "mine", "retryCount": 4.0} {
+						for k, want := range map[string]any{"authToken": "", "description": "", "authMethod": "", "secretKey": "mine", "retryCount": 2.0} {
 							if last[k] != want {
 								return fmt.Errorf("PATCH %s = %#v, want %#v (body %v)", k, last[k], want, last)
 							}
