@@ -99,15 +99,24 @@ func (a *fakeAPI) registerIaC(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/status-pages/{id}/monitors/{mid}", lock(a.pageMonRemove))
 
 	mux.HandleFunc("GET /api/v1/on-call/policies", lock(a.listOf(func() map[string]map[string]any { return a.iac().policies })))
+	mux.HandleFunc("GET /api/v1/on-call/assignable-users", lock(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []map[string]any{
+			{"publicId": "01HWUSER0000000000000000AD", "email": "Ada@Example.com", "firstName": "Ada", "lastName": nil, "hasPhone": true, "hasPush": false},
+			{"publicId": "01HWUSER0000000000000000BB", "email": "bob@example.com", "firstName": nil, "lastName": nil, "hasPhone": false, "hasPush": true},
+		})
+	}))
+	mux.HandleFunc("GET /api/v1/on-call/policies/{id}", lock(a.getOf("Policy", func() map[string]map[string]any { return a.iac().policies })))
 	mux.HandleFunc("POST /api/v1/on-call/policies", lock(a.policyWrite))
 	mux.HandleFunc("PUT /api/v1/on-call/policies/{id}", lock(a.policyWrite))
 	mux.HandleFunc("DELETE /api/v1/on-call/policies/{id}", lock(a.deleteOf("policy", func() map[string]map[string]any { return a.iac().policies })))
 	mux.HandleFunc("GET /api/v1/on-call/schedules", lock(a.listOf(func() map[string]map[string]any { return a.iac().schedules })))
+	mux.HandleFunc("GET /api/v1/on-call/schedules/{id}", lock(a.getOf("Schedule", func() map[string]map[string]any { return a.iac().schedules })))
 	mux.HandleFunc("POST /api/v1/on-call/schedules", lock(a.scheduleWrite))
 	mux.HandleFunc("PUT /api/v1/on-call/schedules/{id}", lock(a.scheduleWrite))
 	mux.HandleFunc("DELETE /api/v1/on-call/schedules/{id}", lock(a.scheduleDelete))
 
 	mux.HandleFunc("GET /api/v1/api-tokens", lock(a.listOf(func() map[string]map[string]any { return a.iac().tokens })))
+	mux.HandleFunc("GET /api/v1/api-tokens/{id}", lock(a.getOf("Token", func() map[string]map[string]any { return a.iac().tokens })))
 	mux.HandleFunc("POST /api/v1/api-tokens", lock(a.tokenCreate))
 	mux.HandleFunc("PATCH /api/v1/api-tokens/{id}", lock(a.tokenPatch))
 	mux.HandleFunc("DELETE /api/v1/api-tokens/{id}", lock(a.deleteOf("Token", func() map[string]map[string]any { return a.iac().tokens })))
@@ -121,6 +130,18 @@ func (a *fakeAPI) listOf(rows func() map[string]map[string]any) http.HandlerFunc
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i]["publicId"].(string) < out[j]["publicId"].(string) })
 		writeJSON(w, 200, out)
+	}
+}
+
+// getOf is the single GET: the row, or 404 when it is not the caller's.
+func (a *fakeAPI) getOf(what string, rows func() map[string]map[string]any) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		row, ok := rows()[r.PathValue("id")]
+		if !ok {
+			writeJSON(w, 404, map[string]any{"message": what + " not found"})
+			return
+		}
+		writeJSON(w, 200, row)
 	}
 }
 
@@ -172,7 +193,7 @@ func (a *fakeAPI) hookCreate(w http.ResponseWriter, r *http.Request) {
 	id := f.id("HOOK")
 	h := map[string]any{
 		"publicId": id, "typeId": b["typeId"], "name": b["name"], "url": b["url"], "description": nil,
-		"httpMethod": "POST", "authMethod": nil, "authUsername": nil, "headers": map[string]any{}, "messageFormat": nil,
+		"httpMethod": "POST", "authMethod": nil, "authUsername": nil, "headers": map[string]any{}, "messageFormat": "json",
 		"timeout": 30.0, "retryCount": 3.0, "retryDelay": 5.0, "enabledAlertTypes": []any{}, "enabledMonitorTypes": []any{},
 		"quietHoursEnabled": false, "quietHoursStart": nil, "quietHoursEnd": nil, "quietHoursTimezone": "UTC",
 		"isActive": true, "createdAt": "2026-11-28T10:00:00.000Z",
@@ -182,10 +203,12 @@ func (a *fakeAPI) hookCreate(w http.ResponseWriter, r *http.Request) {
 		switch k {
 		case "authToken", "authPassword", "secretKey":
 			creds[k], _ = v.(string)
-		case "timeout", "retryCount", "retryDelay":
-			if n, _ := v.(float64); n != 0 { // 0 = default, as the live API
+		case "timeout":
+			if n, _ := v.(float64); n != 0 { // timeout 0 = default (1-300 accepted)
 				h[k] = n
 			}
+		case "retryCount", "retryDelay": // an explicit 0 is kept, as the live API
+			h[k] = v
 		default:
 			h[k] = v
 		}
@@ -218,10 +241,6 @@ func (a *fakeAPI) hookPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	b := readBody(r)
 	f.hookPatch = append(f.hookPatch, b)
-	if mf, ok := b["messageFormat"]; ok && mf == "" {
-		writeJSON(w, 400, map[string]any{"error": "Validation failed", "details": "messageFormat must be json, markdown, html or plain"})
-		return
-	}
 	secret := ""
 	for k, v := range b {
 		switch k {
@@ -233,6 +252,20 @@ func (a *fakeAPI) hookPatch(w http.ResponseWriter, r *http.Request) {
 		case "rotateSecret":
 			if v == true {
 				secret = "rotated-" + fmt.Sprint(len(f.hookPatch))
+			}
+		case "messageFormat", "quietHoursTimezone":
+			// As the live API: "" resets to the column default.
+			if s, _ := v.(string); s == "" && v != nil {
+				h[k] = map[string]any{"messageFormat": "json", "quietHoursTimezone": "UTC"}[k]
+			} else if v != nil {
+				h[k] = v
+			}
+		case "description", "authMethod", "quietHoursStart", "quietHoursEnd":
+			// "" clears (stored NULL).
+			if s, _ := v.(string); s == "" && v != nil {
+				h[k] = nil
+			} else if v != nil {
+				h[k] = v
 			}
 		default:
 			if v != nil {
@@ -323,8 +356,10 @@ func (a *fakeAPI) applyPage(p, b map[string]any, create bool) {
 			s, _ := v.(string)
 			p["passwordProtected"] = s != ""
 		case "description", "logoUrl", "faviconUrl", "customHtml":
-			// The live API cannot clear these: "" is ignored.
-			if s, _ := v.(string); s != "" {
+			// "" clears these (stored NULL), as the live API.
+			if s, _ := v.(string); s == "" {
+				p[k] = nil
+			} else {
 				p[k] = s
 			}
 		case "domain":

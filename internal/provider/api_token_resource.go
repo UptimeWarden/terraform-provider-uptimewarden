@@ -64,7 +64,7 @@ func (r *apiTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				MarkdownDescription: "Expiry, RFC 3339 (e.g. `2027-01-01T00:00:00Z`). Default: the provider token's expiry, or none " +
 					"when it has none. Changing it replaces the token.",
 				Optional: true, Computed: true,
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIf(
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), sameInstantKeepsState{}, stringplanmodifier.RequiresReplaceIf(
 					func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
 						resp.RequiresReplace = !req.ConfigValue.IsNull() && !req.ConfigValue.IsUnknown() &&
 							!sameInstant(req.ConfigValue.ValueString(), req.StateValue.ValueString())
@@ -234,4 +234,25 @@ func (r *apiTokenResource) ImportState(ctx context.Context, req resource.ImportS
 	state := apiTokenModel{Token: types.StringNull(), ExpiresAt: types.StringNull()}
 	apiTokenToState(t, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// sameInstantKeepsState plans the state's value when the configuration names
+// the same instant in another form ("2027-06-01T00:00:00+03:00" against the
+// API's "2027-05-31T21:00:00.000Z"), so an imported or refreshed token shows
+// no change.
+type sameInstantKeepsState struct{}
+
+func (sameInstantKeepsState) Description(context.Context) string {
+	return "Keeps the state's value when the configuration names the same instant."
+}
+
+func (m sameInstantKeepsState) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (sameInstantKeepsState) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || req.StateValue.IsNull() || req.StateValue.IsUnknown() {
+		return
+	}
+	if sameInstant(req.ConfigValue.ValueString(), req.StateValue.ValueString()) {
+		resp.PlanValue = req.StateValue
+	}
 }

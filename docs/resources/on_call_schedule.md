@@ -21,10 +21,13 @@ policy (or its step) first when both are in the configuration.
 ## Example Usage
 
 ```hcl
-# User public IDs are shown in the dashboard (Team settings).
+# Look people up by e-mail (you or members of your teams).
+data "uptimewarden_on_call_user" "alice" { email = "alice@acme.com" }
+data "uptimewarden_on_call_user" "bob" { email = "bob@acme.com" }
+
 locals {
-  alice = "01J9ZP4M3K8Q5R6S7T8V9W0A11"
-  bob   = "01J9ZP4M3K8Q5R6S7T8V9W0B22"
+  alice = data.uptimewarden_on_call_user.alice.id
+  bob   = data.uptimewarden_on_call_user.bob.id
 }
 
 resource "uptimewarden_on_call_schedule" "primary" {

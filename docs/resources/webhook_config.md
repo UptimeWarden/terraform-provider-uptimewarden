@@ -101,7 +101,7 @@ kept in `secret`.
 - `auth_password` (String, Sensitive) — Basic auth password. Write-only. API field: `authPassword`.
 - `secret_key` (String, Sensitive) — Your own signing secret (see above). Write-only. API field: `secretKey`.
 - `headers` (Map of String) — Extra request headers. The API refuses headers it would never send (`Host`, hop-by-hop headers, …) with a 400 naming them. API field: `headers`.
-- `message_format` (String) — `json`, `markdown`, `html`, `plain` or `text`. Once set it can be changed but not removed: the API has no way to clear it, so removing it fails at plan time. API field: `messageFormat`.
+- `message_format` (String) — `json` (default), `markdown`, `html`, `plain` or `text`. Removing it goes back to `json`. API field: `messageFormat`.
 - `timeout` (Number) — Request timeout, 1–300 seconds. API default: 30. API field: `timeout`.
 - `retry_count` (Number) — Retries after a failed delivery, 0–10. API default: 3. API field: `retryCount`.
 - `retry_delay` (Number) — Seconds between retries, 0–3600. API default: 5. API field: `retryDelay`.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/uptimewarden/terraform-provider-uptimewarden/internal/client"
@@ -65,15 +66,17 @@ func TestAPIError_FlatErrorEnvelope(t *testing.T) {
 	}
 }
 
-// PUT on on-call answers 204 with no body; the client reads the row back
-// from the list.
+// PUT on on-call answers 204 with no body; the client reads the policy back
+// with its single GET.
 func TestUpdateOnCallPolicy_NoContentReadsBack(t *testing.T) {
+	var paths []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
 		if r.Method == http.MethodPut {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		fmt.Fprint(w, `[{"publicId":"P1","name":"renamed","repeatCount":2,"steps":[]}]`)
+		fmt.Fprint(w, `{"publicId":"P1","name":"renamed","repeatCount":2,"steps":[]}`)
 	}))
 	defer srv.Close()
 
@@ -81,7 +84,7 @@ func TestUpdateOnCallPolicy_NoContentReadsBack(t *testing.T) {
 	if err != nil || p.Name != "renamed" || p.RepeatCount != 2 {
 		t.Fatalf("got %+v, %v", p, err)
 	}
-	if _, err := client.New(srv.URL, "t").GetOnCallPolicy(context.Background(), "P2"); !client.IsNotFoundErr(err) {
-		t.Errorf("a policy missing from the list must be a 404, got %v", err)
+	if want := "PUT /api/v1/on-call/policies/P1,GET /api/v1/on-call/policies/P1"; strings.Join(paths, ",") != want {
+		t.Errorf("requests: %v, want %s", paths, want)
 	}
 }

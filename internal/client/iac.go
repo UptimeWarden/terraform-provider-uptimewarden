@@ -1,7 +1,7 @@
 package client
 
-// Status pages, on-call schedules, escalation policies and API tokens over
-// /api/v1 (public ids only).
+// Status pages, on-call schedules, escalation policies, on-call users and
+// API tokens over /api/v1 (public ids only).
 
 import (
 	"context"
@@ -150,26 +150,13 @@ type OnCallPolicyRequest struct {
 	Steps       []EscalationStep `json:"steps"`
 }
 
-// ListOnCallSchedules returns the caller's on-call schedules.
-func (c *Client) ListOnCallSchedules(ctx context.Context) ([]OnCallSchedule, error) {
-	var out []OnCallSchedule
-	err := c.call(ctx, http.MethodGet, "/api/v1/on-call/schedules", nil, &out)
-	return out, err
-}
-
-// GetOnCallSchedule finds a schedule in the list (the API has no single
-// GET). A schedule that is not listed is a 404 APIError.
+// GetOnCallSchedule fetches a schedule by public id.
 func (c *Client) GetOnCallSchedule(ctx context.Context, id string) (*OnCallSchedule, error) {
-	all, err := c.ListOnCallSchedules(ctx)
-	if err != nil {
+	var out OnCallSchedule
+	if err := c.call(ctx, http.MethodGet, "/api/v1/on-call/schedules/"+url.PathEscape(id), nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range all {
-		if all[i].PublicID == id {
-			return &all[i], nil
-		}
-	}
-	return nil, notListed("/api/v1/on-call/schedules", id)
+	return &out, nil
 }
 
 // CreateOnCallSchedule creates a schedule.
@@ -182,7 +169,7 @@ func (c *Client) CreateOnCallSchedule(ctx context.Context, body OnCallScheduleRe
 }
 
 // UpdateOnCallSchedule replaces a schedule. The API answers 204, so the
-// schedule is read back from the list.
+// schedule is read back.
 func (c *Client) UpdateOnCallSchedule(ctx context.Context, id string, body OnCallScheduleRequest) (*OnCallSchedule, error) {
 	if err := c.call(ctx, http.MethodPut, "/api/v1/on-call/schedules/"+url.PathEscape(id), body, nil); err != nil {
 		return nil, err
@@ -196,25 +183,31 @@ func (c *Client) DeleteOnCallSchedule(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodDelete, "/api/v1/on-call/schedules/"+url.PathEscape(id), nil, nil)
 }
 
-// ListOnCallPolicies returns the caller's escalation policies with steps.
-func (c *Client) ListOnCallPolicies(ctx context.Context) ([]OnCallPolicy, error) {
-	var out []OnCallPolicy
-	err := c.call(ctx, http.MethodGet, "/api/v1/on-call/policies", nil, &out)
-	return out, err
-}
-
-// GetOnCallPolicy finds a policy in the list (the API has no single GET).
+// GetOnCallPolicy fetches an escalation policy (with steps) by public id.
 func (c *Client) GetOnCallPolicy(ctx context.Context, id string) (*OnCallPolicy, error) {
-	all, err := c.ListOnCallPolicies(ctx)
-	if err != nil {
+	var out OnCallPolicy
+	if err := c.call(ctx, http.MethodGet, "/api/v1/on-call/policies/"+url.PathEscape(id), nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range all {
-		if all[i].PublicID == id {
-			return &all[i], nil
-		}
-	}
-	return nil, notListed("/api/v1/on-call/policies", id)
+	return &out, nil
+}
+
+// OnCallUser is a user an escalation step or rotation day may name.
+type OnCallUser struct {
+	PublicID  string  `json:"publicId"`
+	Email     string  `json:"email"`
+	FirstName *string `json:"firstName"`
+	LastName  *string `json:"lastName"`
+	HasPhone  bool    `json:"hasPhone"`
+	HasPush   bool    `json:"hasPush"`
+}
+
+// ListOnCallUsers returns the users the caller may put on call (themselves
+// and their team members): GET /api/v1/on-call/assignable-users.
+func (c *Client) ListOnCallUsers(ctx context.Context) ([]OnCallUser, error) {
+	var out []OnCallUser
+	err := c.call(ctx, http.MethodGet, "/api/v1/on-call/assignable-users", nil, &out)
+	return out, err
 }
 
 // CreateOnCallPolicy creates an escalation policy.
@@ -261,25 +254,13 @@ type CreatedAPIToken struct {
 	PlainToken string   `json:"plainToken"`
 }
 
-// ListAPITokens returns the account's API tokens.
-func (c *Client) ListAPITokens(ctx context.Context) ([]APIToken, error) {
-	var out []APIToken
-	err := c.call(ctx, http.MethodGet, "/api/v1/api-tokens", nil, &out)
-	return out, err
-}
-
-// GetAPIToken finds a token in the list (the API has no single GET).
+// GetAPIToken fetches a token by public id (never its secret).
 func (c *Client) GetAPIToken(ctx context.Context, id string) (*APIToken, error) {
-	all, err := c.ListAPITokens(ctx)
-	if err != nil {
+	var out APIToken
+	if err := c.call(ctx, http.MethodGet, "/api/v1/api-tokens/"+url.PathEscape(id), nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range all {
-		if all[i].PublicID == id {
-			return &all[i], nil
-		}
-	}
-	return nil, notListed("/api/v1/api-tokens", id)
+	return &out, nil
 }
 
 // CreateAPIToken mints a token. expiresAt nil = the API's default (the
@@ -308,9 +289,4 @@ func (c *Client) RenameAPIToken(ctx context.Context, id, name string) (*APIToken
 // DeleteAPIToken deletes a token.
 func (c *Client) DeleteAPIToken(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodDelete, "/api/v1/api-tokens/"+url.PathEscape(id), nil, nil)
-}
-
-// notListed is the 404 for a row missing from a list endpoint.
-func notListed(path, id string) error {
-	return &APIError{StatusCode: http.StatusNotFound, URL: path, Message: id + " is not in " + path}
 }

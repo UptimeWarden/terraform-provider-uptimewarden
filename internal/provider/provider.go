@@ -109,6 +109,7 @@ func (p *uptimewardenProvider) DataSources(_ context.Context) []func() datasourc
 		NewRegionsDataSource,
 		NewEscalationPolicyDataSource,
 		NewWebhookDataSource,
+		NewOnCallUserDataSource,
 	}
 }
 

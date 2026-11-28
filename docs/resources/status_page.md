@@ -58,11 +58,11 @@ resource "uptimewarden_status_page" "public" {
 ### Optional
 
 - `slug` (String) — URL slug. API default: derived from `name`. API field: `slug`.
-- `description` (String) — Description. Once set it can be changed but not removed (the API ignores an empty value), so removing it fails at plan time. API field: `description`.
+- `description` (String) — Description. Removing it clears it. API field: `description`.
 - `domain` (String) — Custom domain, e.g. `status.acme.com` (paid plans). Removing it disconnects the domain. API field: `domain`.
-- `logo_url` (String) — Logo URL. Can be changed, not removed. API field: `logoUrl`.
-- `favicon_url` (String) — Favicon URL. Can be changed, not removed. API field: `faviconUrl`.
-- `custom_html` (String) — Custom HTML. Can be changed, not removed. API field: `customHtml`.
+- `logo_url` (String) — Logo URL. Removing it clears it. API field: `logoUrl`.
+- `favicon_url` (String) — Favicon URL. Removing it clears it. API field: `faviconUrl`.
+- `custom_html` (String) — Custom HTML. Removing it clears it. API field: `customHtml`.
 - `is_public` (Boolean) — Whether the page is published. API default: true. API field: `isPublic`.
 - `password` (String, Sensitive) — Protects the page with a password. Write-only: the provider keeps the configured value in state; removing it removes the protection. API field: `password`.
 - `theme` (String) — Theme as JSON (`jsonencode({ primaryColor = "#E5A524", darkMode = true })`). Replaces the whole theme. API default: UptimeWarden's theme. API field: `theme`.

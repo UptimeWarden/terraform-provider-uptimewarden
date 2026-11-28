@@ -11,8 +11,8 @@ import (
 
 const hookRes = "uptimewarden_webhook_config.test"
 
-// Create sends the API's field names, a configured 0 retry count survives the
-// create route's "0 = default" with a follow-up PATCH, the generated signing
+// Create sends the API's field names, a configured 0 retry count is sent on
+// create (no follow-up PATCH), the generated signing
 // secret lands in state once, credentials stay write-only, and removing
 // secret_key rotates the secret.
 func TestWebhookConfig_Lifecycle(t *testing.T) {
@@ -77,8 +77,8 @@ resource "uptimewarden_webhook_config" "test" {
 						if got := rs.Primary.Attributes["secret"]; got != want {
 							return fmt.Errorf("secret = %q, want %q", got, want)
 						}
-						if len(api.ic.hookPatch) != 1 || api.ic.hookPatch[0]["retryCount"] != 0.0 {
-							return fmt.Errorf("follow-up PATCH: %v", api.ic.hookPatch)
+						if len(api.ic.hookPatch) != 0 {
+							return fmt.Errorf("create needed a follow-up PATCH: %v", api.ic.hookPatch)
 						}
 						return nil
 					},
@@ -142,7 +142,7 @@ resource "uptimewarden_webhook_config" "test" {
 	})
 }
 
-func TestWebhookConfig_MessageFormatCannotBeRemoved(t *testing.T) {
+func TestWebhookConfig_MessageFormatRemovalIsJSON(t *testing.T) {
 	_, srv := newFakeAPI(t)
 	cfg := func(extra string) string {
 		return providerBlock(srv.URL) + fmt.Sprintf(`
@@ -158,7 +158,8 @@ resource "uptimewarden_webhook_config" "test" {
 		ProtoV6ProviderFactories: testProviderFactories(),
 		Steps: []resource.TestStep{
 			{Config: cfg(`message_format = "markdown"`)},
-			{Config: cfg(``), ExpectError: errRe(`message_format cannot be removed`)},
+			// Removing it goes back to the default, json.
+			{Config: cfg(``), Check: resource.TestCheckResourceAttr(hookRes, "message_format", "json")},
 		},
 	})
 }
@@ -231,7 +232,8 @@ resource "uptimewarden_status_page" "test" {
 				),
 			},
 			{ResourceName: pageRes, ImportState: true, ImportStateVerify: true},
-			{Config: cfg(``), ExpectError: errRe(`description cannot be removed`)},
+			// Removing an optional text clears it on the API.
+			{Config: cfg(``), Check: resource.TestCheckNoResourceAttr(pageRes, "description")},
 		},
 	})
 }
@@ -378,4 +380,26 @@ func firstKey[V any](m map[string]V) string {
 		return k
 	}
 	return ""
+}
+
+func TestOnCallUserDataSource(t *testing.T) {
+	_, srv := newFakeAPI(t)
+	cfg := func(email string) string {
+		return providerBlock(srv.URL) + fmt.Sprintf(`
+data "uptimewarden_on_call_user" "ada" {
+  email = %q
+}
+`, email)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: cfg("ada@example.com"), Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.uptimewarden_on_call_user.ada", "id", "01HWUSER0000000000000000AD"),
+				resource.TestCheckResourceAttr("data.uptimewarden_on_call_user.ada", "first_name", "Ada"),
+				resource.TestCheckResourceAttr("data.uptimewarden_on_call_user.ada", "has_phone", "true"),
+			)},
+			{Config: cfg("nobody@example.com"), ExpectError: errRe(`No on-call user named`)},
+		},
+	})
 }

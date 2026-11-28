@@ -141,9 +141,9 @@ func (r *webhookConfigResource) Schema(_ context.Context, _ resource.SchemaReque
 				MarkdownDescription: "Extra request headers.", ElementType: types.StringType, Optional: true,
 			},
 			"message_format": schema.StringAttribute{
-				MarkdownDescription: "`json`, `markdown`, `html`, `plain` or `text`. Once set it cannot be removed (the API has no way to clear it), only changed.",
-				Optional:            true,
-				Validators:          []validator.String{stringvalidator.OneOf("json", "markdown", "html", "plain", "text")},
+				MarkdownDescription: "`json` (default), `markdown`, `html`, `plain` or `text`.",
+				Optional:            true, Computed: true, Default: stringdefault.StaticString("json"),
+				Validators: []validator.String{stringvalidator.OneOf("json", "markdown", "html", "plain", "text")},
 			},
 			"timeout": schema.Int64Attribute{
 				MarkdownDescription: "Request timeout in seconds (1-300). Default 30.",
@@ -232,11 +232,6 @@ func (r *webhookConfigResource) ModifyPlan(ctx context.Context, req resource.Mod
 	case prior == nil || !prior.SecretKey.IsNull():
 		// New webhook, or secret_key removed: UptimeWarden generates one.
 		plan.Secret = types.StringUnknown()
-	}
-	if prior != nil && plan.MessageFormat.IsNull() && !prior.MessageFormat.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("message_format"), "message_format cannot be removed",
-			"The UptimeWarden API cannot clear a webhook's message format once set; set it to another value instead "+
-				"(current: "+prior.MessageFormat.ValueString()+").")
 	}
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
@@ -517,27 +512,6 @@ func (r *webhookConfigResource) Create(ctx context.Context, req resource.CreateR
 	addWarnings(&resp.Diagnostics, "UptimeWarden webhook warning", w.Warnings)
 	state := plan
 	resp.Diagnostics.Append(webhookToState(w, &state)...)
-
-	// The create route treats 0 as "use the default" for timeout, retryCount
-	// and retryDelay, so a configured 0 is set with a follow-up PATCH.
-	followUp := map[string]any{}
-	for k, pair := range map[string][2]types.Int64{
-		"timeout": {plan.Timeout, state.Timeout}, "retryCount": {plan.RetryCount, state.RetryCount}, "retryDelay": {plan.RetryDelay, state.RetryDelay},
-	} {
-		if isSet(pair[0]) && !pair[0].Equal(pair[1]) {
-			followUp[k] = pair[0].ValueInt64()
-		}
-	}
-	if len(followUp) > 0 {
-		u, uErr := r.client.UpdateWebhookConfig(ctx, w.PublicID, followUp)
-		if uErr != nil {
-			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-			resp.Diagnostics.AddError("Error finishing webhook config creation",
-				fmt.Sprintf("The webhook was created (id %s) but the follow-up update failed: %s", w.PublicID, uErr))
-			return
-		}
-		resp.Diagnostics.Append(webhookToState(u, &state)...)
-	}
 
 	resp.Diagnostics.Append(r.syncTemplates(ctx, w.PublicID, plan.NotificationTemplates)...)
 	resp.Diagnostics.Append(r.readTemplates(ctx, &state)...)

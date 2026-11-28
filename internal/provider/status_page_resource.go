@@ -59,12 +59,6 @@ type statusPageModel struct {
 	CreatedAt                types.String `tfsdk:"created_at"`
 }
 
-// statusPageUnclearable are the optional strings the API cannot clear: a
-// PATCH with "" leaves them unchanged.
-var statusPageUnclearable = []struct{ tf, api string }{
-	{"description", "description"}, {"logo_url", "logoUrl"}, {"favicon_url", "faviconUrl"}, {"custom_html", "customHtml"},
-}
-
 func (r *statusPageResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_status_page"
 }
@@ -175,15 +169,6 @@ func (r *statusPageResource) ModifyPlan(ctx context.Context, req resource.Modify
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("domain_verification_status"), &status)...)
 	if domain.Equal(priorDomain) {
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("domain_verification_status"), status)...)
-	}
-	for _, f := range statusPageUnclearable {
-		var planned, prior types.String
-		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(f.tf), &planned)...)
-		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(f.tf), &prior)...)
-		if planned.IsNull() && !prior.IsNull() {
-			resp.Diagnostics.AddAttributeError(path.Root(f.tf), f.tf+" cannot be removed",
-				"The UptimeWarden API cannot clear a status page's "+f.tf+" once set; change it instead.")
-		}
 	}
 	// password_protected follows password; a password set elsewhere (not in
 	// state) stays as it is.

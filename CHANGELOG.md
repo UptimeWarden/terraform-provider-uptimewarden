@@ -19,8 +19,10 @@
 - `uptimewarden_api_token` (`/api/v1/api-tokens`): the token value is kept in
   `token`; changing `permissions` or `expires_at` replaces the token, and a
   token switched off outside Terraform is replaced.
-- Every new resource imports by public ID, and drops out of state when the API
-  answers 404.
+- Data source `uptimewarden_on_call_user` (`/api/v1/on-call/assignable-users`):
+  the public ID of a person you may put on call, looked up by e-mail.
+- Every new resource imports by public ID (with the API's single GETs), and
+  drops out of state when the API answers 404.
 
 ### Changed
 
