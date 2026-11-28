@@ -7,9 +7,8 @@ description: |-
 # data.uptimewarden_escalation_policy
 
 Looks up one of your escalation policies by name (`GET /api/v1/escalation-policies`)
-so a monitor can reference it by public id. Policies are created in the
-dashboard; a resource for them is planned once the API accepts API tokens for
-writing them.
+so a monitor can reference it by public id, for policies made in the dashboard.
+Use the `uptimewarden_escalation_policy` resource to manage one with Terraform.
 
 The name must match exactly one policy (case-sensitive); otherwise the read
 fails and lists the names that exist.
