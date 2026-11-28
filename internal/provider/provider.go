@@ -46,7 +46,7 @@ func (p *uptimewardenProvider) Metadata(_ context.Context, _ provider.MetadataRe
 
 func (p *uptimewardenProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The UptimeWarden provider manages UptimeWarden monitors as Terraform resources. It authenticates with an API token (`uptw_...`), which the UptimeWarden API accepts on its `/api/v1` monitor endpoints.",
+		MarkdownDescription: "The UptimeWarden provider manages UptimeWarden monitors, webhooks, status pages, escalation policies, on-call schedules and API tokens as Terraform resources. It authenticates with an API token (`uptw_...`) on the UptimeWarden `/api/v1` API.",
 		Attributes: map[string]schema.Attribute{
 			"api_token": schema.StringAttribute{
 				MarkdownDescription: "UptimeWarden API token. Can also be set via the `UW_API_TOKEN` environment variable.",
@@ -95,6 +95,11 @@ func (p *uptimewardenProvider) Configure(ctx context.Context, req provider.Confi
 func (p *uptimewardenProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewMonitorResource,
+		NewWebhookConfigResource,
+		NewStatusPageResource,
+		NewEscalationPolicyResource,
+		NewOnCallScheduleResource,
+		NewAPITokenResource,
 	}
 }
 

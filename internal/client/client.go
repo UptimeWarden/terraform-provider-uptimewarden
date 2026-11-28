@@ -79,33 +79,55 @@ func (e *APIError) Error() string {
 // JSON).
 func parseAPIError(e *APIError) {
 	var env struct {
-		Error *struct {
-			Code    string          `json:"code"`
-			Message string          `json:"message"`
-			Details json.RawMessage `json:"details"`
-		} `json:"error"`
-		Message string `json:"message"`
+		Error   json.RawMessage `json:"error"`
+		Message string          `json:"message"`
+		Details json.RawMessage `json:"details"`
 	}
 	if json.Unmarshal([]byte(e.Body), &env) != nil {
 		return
 	}
-	if env.Error == nil {
+	// The dashboard route families mirrored under /api/v1 (webhook configs,
+	// status pages) answer {"error":"<sentence>","details":…}.
+	var flat string
+	if len(env.Error) > 0 && json.Unmarshal(env.Error, &flat) == nil {
+		e.Message = flat
+		if env.Message != "" && env.Message != flat {
+			e.Details = append(e.Details, env.Message)
+		}
+		e.Details = append(e.Details, detailStrings(env.Details)...)
+		return
+	}
+	var obj struct {
+		Code    string          `json:"code"`
+		Message string          `json:"message"`
+		Details json.RawMessage `json:"details"`
+	}
+	if len(env.Error) == 0 || string(env.Error) == "null" || json.Unmarshal(env.Error, &obj) != nil {
 		e.Message = env.Message
 		return
 	}
-	e.Code, e.Message = env.Error.Code, env.Error.Message
-	if len(env.Error.Details) == 0 || string(env.Error.Details) == "null" {
-		return
+	e.Code, e.Message = obj.Code, obj.Message
+	e.Details = detailStrings(obj.Details)
+}
+
+// detailStrings renders an error's details: a string, a list of strings or
+// anything else (as JSON).
+func detailStrings(raw json.RawMessage) []string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
 	}
 	var list []string
 	var one string
 	switch {
-	case json.Unmarshal(env.Error.Details, &list) == nil:
-		e.Details = list
-	case json.Unmarshal(env.Error.Details, &one) == nil:
-		e.Details = []string{one}
+	case json.Unmarshal(raw, &list) == nil:
+		return list
+	case json.Unmarshal(raw, &one) == nil:
+		if one == "" {
+			return nil
+		}
+		return []string{one}
 	default:
-		e.Details = []string{string(env.Error.Details)}
+		return []string{string(raw)}
 	}
 }
 
@@ -168,6 +190,34 @@ func decodeJSON[T any](resp *http.Response) (T, error) {
 		return v, fmt.Errorf("decode response: %w", err)
 	}
 	return v, nil
+}
+
+// call sends a request and decodes the answer into out (nil = ignore the
+// body). An empty body (204) leaves out untouched.
+func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
+	resp, err := c.do(ctx, method, path, body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, bodyCap))
+	if err != nil {
+		return fmt.Errorf("read response: %w", err)
+	}
+	if out == nil || len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	var envelope struct {
+		Success *bool           `json:"success"`
+		Data    json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err == nil && envelope.Success != nil && len(envelope.Data) > 0 && string(envelope.Data) != "null" {
+		raw = envelope.Data
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("decode response from %s %s: %w", method, path, err)
+	}
+	return nil
 }
 
 // IsNotFoundErr returns true when the API returned 404, including when the
