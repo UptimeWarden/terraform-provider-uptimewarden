@@ -53,6 +53,9 @@ type fakeAPI struct {
 	posts  []map[string]any
 	patch  []map[string]any
 	dels   []string
+	// ic holds the webhook config, status page, on-call and API token rows
+	// (fake_iac_api_test.go).
+	ic *fakeIaC
 }
 
 func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
@@ -85,6 +88,7 @@ func newFakeAPI(t *testing.T) (*fakeAPI, *httptest.Server) {
 			{"code":"sea","name":"East Asia","description":null,"isDefault":false}],
 			"plan":{"regionSelection":true,"maxRegions":5,"maxVerificationRegions":-1,"defaultConfirmingRegions":3,"allowConsensusOverride":true}}`)
 	})
+	api.registerIaC(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return api, srv
