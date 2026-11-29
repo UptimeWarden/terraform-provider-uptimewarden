@@ -100,7 +100,7 @@ kept in `secret`.
 - `auth_token` (String, Sensitive) — Bearer token, or for `custom` a JSON object of headers. Write-only. API field: `authToken`.
 - `auth_password` (String, Sensitive) — Basic auth password. Write-only. API field: `authPassword`.
 - `secret_key` (String, Sensitive) — Your own signing secret (see above). Write-only. API field: `secretKey`.
-- `headers` (Map of String) — Extra request headers. The API refuses headers it would never send (`Host`, hop-by-hop headers, …) with a 400 naming them. API field: `headers`.
+- `headers` (Map of String) — Extra request headers. The API refuses headers it would never send (`Host`, hop-by-hop headers, …) with a 400 naming them. It stores header values encrypted and shows secret-looking ones (`Authorization`, names containing `key`, `token`, `secret`, `auth`, …) as `*****`; the provider keeps your configured value for those, so they do not show as drift. A change made to such a header outside Terraform is therefore not detected. API field: `headers`.
 - `message_format` (String) — `json` (default), `markdown`, `html`, `plain` or `text`. Removing it goes back to `json`. API field: `messageFormat`.
 - `timeout` (Number) — Request timeout, 1–300 seconds. API default: 30. API field: `timeout`.
 - `retry_count` (Number) — Retries after a failed delivery, 0–3 (0 = never retry). API default: 3. API field: `retryCount`.

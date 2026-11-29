@@ -31,6 +31,9 @@ var _ resource.ResourceWithImportState = &webhookConfigResource{}
 var _ resource.ResourceWithModifyPlan = &webhookConfigResource{}
 
 // NewWebhookConfigResource is registered in provider.go.
+// credentialMask is how the API shows a stored secret.
+const credentialMask = "*****"
+
 func NewWebhookConfigResource() resource.Resource { return &webhookConfigResource{} }
 
 // webhookConfigResource manages /api/v1/webhooks/configs and, optionally,
@@ -381,6 +384,18 @@ func webhookToState(w *client.WebhookConfig, m *webhookConfigModel) diag.Diagnos
 		m.Secret = types.StringNull()
 	}
 
+	// The API answers a secret-looking header (Authorization, X-Api-Key,
+	// ...) as the "*****" mask. Keep the value the configuration holds for
+	// it, so the mask does not read as drift on every plan; sending "*****"
+	// back keeps the stored value on the API too.
+	prior := map[string]string{}
+	if !m.Headers.IsNull() && !m.Headers.IsUnknown() {
+		for k, v := range m.Headers.Elements() {
+			if sv, ok := v.(types.String); ok && !sv.IsNull() && !sv.IsUnknown() {
+				prior[k] = sv.ValueString()
+			}
+		}
+	}
 	headers := map[string]attr.Value{}
 	if len(w.Headers) > 0 && string(w.Headers) != "null" {
 		var raw map[string]any
@@ -389,6 +404,9 @@ func webhookToState(w *client.WebhookConfig, m *webhookConfigModel) diag.Diagnos
 		}
 		for k, v := range raw {
 			if s, ok := v.(string); ok {
+				if p, had := prior[k]; had && s == credentialMask {
+					s = p
+				}
 				headers[k] = types.StringValue(s)
 			} else {
 				b, _ := json.Marshal(v)

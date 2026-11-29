@@ -177,6 +177,18 @@ func (a *fakeAPI) hookView(id string, secret string) map[string]any {
 	if secret != "" {
 		out["secret"] = secret
 	}
+	// As the live API: secret-looking header values come back masked.
+	if hs, ok := out["headers"].(map[string]any); ok {
+		masked := map[string]any{}
+		for k, v := range hs {
+			n := strings.ToLower(k)
+			if n == "authorization" || strings.Contains(n, "key") || strings.Contains(n, "token") || strings.Contains(n, "secret") {
+				v = "*****"
+			}
+			masked[k] = v
+		}
+		out["headers"] = masked
+	}
 	if strings.HasPrefix(out["url"].(string), "http://") {
 		out["warnings"] = []string{"This address uses plain http."}
 	}

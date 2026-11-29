@@ -26,7 +26,7 @@ resource "uptimewarden_webhook_config" "test" {
   description         = "ops"
   auth_method         = "bearer"
   auth_token          = "tok-1"
-  headers             = { "X-Env" = "prod" }
+  headers             = { "X-Env" = "prod", "X-Api-Key" = "k-1" }
   retry_count         = 0
   enabled_alert_types = ["down", "recovery"]
   quiet_hours_start   = "22:00"
@@ -69,6 +69,8 @@ resource "uptimewarden_webhook_config" "test" {
 					resource.TestCheckResourceAttr(hookRes, "http_method", "POST"),
 					resource.TestCheckResourceAttr(hookRes, "auth_token", "tok-1"),
 					resource.TestCheckResourceAttr(hookRes, "headers.X-Env", "prod"),
+					// Masked by the API, kept from the configuration (no drift).
+					resource.TestCheckResourceAttr(hookRes, "headers.X-Api-Key", "k-1"),
 					resource.TestCheckResourceAttr(hookRes, "notification_templates.down.format", "plain"),
 					resource.TestCheckResourceAttr(hookRes, "quiet_hours_timezone", "UTC"),
 					func(s *terraform.State) error {
