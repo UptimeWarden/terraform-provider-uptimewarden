@@ -1,26 +1,24 @@
 ---
 page_title: "UptimeWarden Provider"
 description: |-
-  The UptimeWarden provider manages UptimeWarden monitors and reads regions, escalation policies and webhooks.
+  The UptimeWarden provider manages UptimeWarden monitors, webhooks, status pages, escalation policies, on-call schedules and API tokens.
 ---
 
 # UptimeWarden Provider
 
-The UptimeWarden provider manages your UptimeWarden monitors as code: the same
+The UptimeWarden provider manages your UptimeWarden setup as code: the same
 `terraform plan`, review process and state file as the rest of your
 infrastructure.
 
 It authenticates with an UptimeWarden API token (`uptw_...`) on the `/api/v1`
 API and offers:
 
-- the `uptimewarden_monitor` resource, with every monitor setting the dashboard has;
+- resources `uptimewarden_monitor` (every monitor setting the dashboard has),
+  `uptimewarden_webhook_config`, `uptimewarden_status_page`,
+  `uptimewarden_escalation_policy`, `uptimewarden_on_call_schedule` and
+  `uptimewarden_api_token`;
 - data sources `uptimewarden_monitor`, `uptimewarden_regions`,
   `uptimewarden_escalation_policy` and `uptimewarden_webhook` (by name).
-
-Resources for status pages, escalation policies, webhooks and on-call
-schedules are planned once the API accepts API tokens for writing them; until
-then create those in the dashboard and reference policies and webhooks from
-monitors.
 
 ## Example Usage
 
@@ -51,8 +49,18 @@ provider "uptimewarden" {
 }
 ```
 
-The token needs the `monitors:read`, `monitors:create` and `monitors:delete`
-permissions (the Monitor Manager group).
+The token needs the permissions of the resources you use:
+
+- monitors: `monitors:read`, `monitors:create`, `monitors:delete` (the Monitor Manager group);
+- webhooks: `webhooks:read`, `webhooks:write`;
+- status pages: `status_pages:read`, `status_pages:write`;
+- escalation policies and on-call schedules: `on_call:read`, `on_call:write`;
+- API tokens: `api_tokens:read`, `api_tokens:write`, plus every permission a
+  token it creates gets.
+
+Values that UptimeWarden returns only once or never (the API token value, the
+webhook signing secret, credentials and passwords you set) are kept in state,
+marked sensitive: store state securely.
 
 ## Schema
 

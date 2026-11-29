@@ -7,9 +7,9 @@ description: |-
 # data.uptimewarden_webhook
 
 Looks up one of your webhook configurations by name (`GET /api/v1/webhooks`)
-so a monitor can reference it in `selected_webhook_ids`. Webhooks are created
-in the dashboard; a resource for them is planned once the API accepts API
-tokens for writing them.
+so a monitor can reference it in `selected_webhook_ids`, for webhooks made in
+the dashboard. Use the `uptimewarden_webhook_config` resource to manage one
+with Terraform.
 
 The name must match exactly one webhook (case-sensitive); otherwise the read
 fails and lists the names that exist.

@@ -2,15 +2,14 @@
 
 The official Terraform provider for [UptimeWarden](https://uptimewarden.online) — an AI-driven uptime monitoring platform.
 
-Manage your UptimeWarden monitors as code alongside the rest of your
-infrastructure: every monitor setting the dashboard has — checks, regions and
-consensus, thresholds, alert routing, escalation, webhooks, maintenance
-windows and heartbeats.
+Manage your UptimeWarden setup as code alongside the rest of your
+infrastructure: monitors with every setting the dashboard has (checks, regions
+and consensus, thresholds, alert routing, maintenance windows, heartbeats),
+and the webhooks, status pages, escalation policies, on-call rotations and API
+tokens around them.
 
 The provider authenticates with an UptimeWarden API token (`uptw_...`) on the
-`/api/v1` API. Escalation policies and webhooks are read (by name) through data
-sources; resources for status pages, escalation policies, webhooks and on-call
-schedules are planned once the API accepts API tokens for writing them.
+`/api/v1` API.
 
 ## Requirements
 
@@ -66,6 +65,23 @@ The full attribute list is in [docs/resources/monitor.md](./docs/resources/monit
 | Resource | Description |
 |---|---|
 | `uptimewarden_monitor` | HTTP, TCP, UDP, SSL, WebSocket, gRPC, MCP, Ping, DNS, and Heartbeat monitors with all their settings |
+| `uptimewarden_webhook_config` | Outgoing webhooks: address, authentication, signing secret, filters, quiet hours, notification templates |
+| `uptimewarden_status_page` | Public status pages and the monitors they show |
+| `uptimewarden_escalation_policy` | Who is paged, in which order and on which channels |
+| `uptimewarden_on_call_schedule` | Weekly on-call rotations |
+| `uptimewarden_api_token` | API tokens (for example a read-only token for CI) |
+
+Each resource needs its permissions on the provider's token:
+
+| Resource | Permissions |
+|---|---|
+| `uptimewarden_monitor` | `monitors:read`, `monitors:create`, `monitors:delete` |
+| `uptimewarden_webhook_config` | `webhooks:read`, `webhooks:write` |
+| `uptimewarden_status_page` | `status_pages:read`, `status_pages:write` |
+| `uptimewarden_escalation_policy`, `uptimewarden_on_call_schedule` | `on_call:read`, `on_call:write` |
+| `uptimewarden_api_token` | `api_tokens:read`, `api_tokens:write` (and every permission the new token gets) |
+
+The full attribute lists are in [docs/resources](./docs/resources).
 
 ### Regions
 
@@ -104,11 +120,15 @@ allowance.
 
 ## Import
 
-Monitors can be imported by their public ID (ULID):
+Every resource imports by its public ID (ULID):
 
 ```bash
 terraform import uptimewarden_monitor.api 01HWXXXXXXXXXXXXXXXXXXXXXXXXX
+terraform import uptimewarden_status_page.public 01HWXXXXXXXXXXXXXXXXXXXXXXXXX
 ```
+
+Values the API never returns (webhook credentials and signing secret, status
+page passwords, API token values) import as null.
 
 ## Development
 

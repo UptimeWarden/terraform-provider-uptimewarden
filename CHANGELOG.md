@@ -4,6 +4,35 @@
 
 ### Added
 
+- `uptimewarden_webhook_config` (`/api/v1/webhooks/configs`): address, method,
+  authentication (`auth_token`, `auth_password`, `secret_key` are write-only
+  and sensitive), headers, retries, alert and monitor type filters, quiet
+  hours, `is_active` and per-alert `notification_templates`. The signing
+  secret UptimeWarden generates is kept in `secret`; removing `secret_key`
+  rotates it. The API's plain-http warning is shown as a Terraform warning.
+- `uptimewarden_status_page` (`/api/v1/status-pages`): branding, visibility,
+  password, history, automatic incidents, custom domain and the page's
+  `monitors`.
+- `uptimewarden_escalation_policy` and `uptimewarden_on_call_schedule`
+  (`/api/v1/on-call`): steps and members reference users and schedules by
+  public ID.
+- `uptimewarden_api_token` (`/api/v1/api-tokens`): the token value is kept in
+  `token`; changing `permissions` or `expires_at` replaces the token, and a
+  token switched off outside Terraform is replaced.
+- Data source `uptimewarden_on_call_user` (`/api/v1/on-call/assignable-users`):
+  the public ID of a person you may put on call, looked up by e-mail.
+- Every new resource imports by public ID (with the API's single GETs), and
+  drops out of state when the API answers 404.
+
+### Changed
+
+- API errors in the `{"error": "...", "details": "..."}` shape (webhook
+  configs, status pages) show their message and details.
+
+## 0.1.0
+
+### Added
+
 - `uptimewarden_monitor` covers the whole `/api/v1/monitors` contract: check
   settings (`method`, `custom_headers`, `request_body`,
   `expected_status_codes`, `expected_body`, `content_validation`,
